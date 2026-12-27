@@ -1,78 +1,16 @@
 name: Issue Triage Agent
-
 on:
   issues:
     types: [opened, reopened]
-
 permissions:
   issues: write
   contents: read
-
 jobs:
   triage:
     runs-on: ubuntu-latest
     steps:
-      - name: Triage issue with Gemini
+      - uses: actions/checkout@v6
+      - run: python3 agent.py
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-          ISSUE_TITLE: ${{ github.event.issue.title }}
-          ISSUE_BODY: ${{ github.event.issue.body }}
-          REPO: ${{ github.repository }}
-        run: |
-          python3 - <<'EOF'
-          import json, os, urllib.request
-
-          api_key = os.environ["GEMINI_API_KEY"]
-          repo = os.environ["REPO"]
-          issue_num = os.environ["ISSUE_NUMBER"]
-          title = os.environ["ISSUE_TITLE"]
-          body = os.environ.get("ISSUE_BODY") or ""
-          gh_token = os.environ["GH_TOKEN"]
-
-          prompt = f"""Triage this GitHub issue. Return ONLY valid JSON with keys:
-          - "label": one of "bug", "enhancement", or "needs-info"
-          - "comment": concise markdown reply (under 120 words)
-
-          Title: {title}
-          Body: {body}
-          """
-
-          url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={api_key}"
-          req = urllib.request.Request(
-              url,
-              data=json.dumps({"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"responseMimeType": "application/json"}}).encode(),
-              headers={"Content-Type": "application/json"},
-              method="POST",
-          )
-          with urllib.request.urlopen(req, timeout=120) as resp:
-              data = json.loads(resp.read().decode())
-
-          text = "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"]).strip()
-          if text.startswith("```"):
-              text = text.strip("`").removeprefix("json").strip()
-          result = json.loads(text)
-
-          label = result.get("label", "needs-info")
-          if label not in {"bug", "enhancement", "needs-info"}:
-              label = "needs-info"
-          comment = result.get("comment", "Thanks for opening this issue.")
-
-          def gh_api(path, payload):
-              r = urllib.request.Request(
-                  os.environ["GITHUB_API_URL"] + f"/repos/{repo}/{path}",
-                  data=json.dumps(payload).encode(),
-                  headers={
-                      "Authorization": f"Bearer {gh_token}",
-                      "Accept": "application/vnd.github+json",
-                      "Content-Type": "application/json",
-                  },
-                  method="POST",
-              )
-              with urllib.request.urlopen(r, timeout=120) as resp:
-                  return resp.read().decode()
-
-          gh_api(f"issues/{issue_num}/labels", {"labels": [label]})
-          gh_api(f"issues/{issue_num}/comments", {"body": comment})
-          EOF
