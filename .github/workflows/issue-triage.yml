@@ -40,7 +40,7 @@ jobs:
           Body: {body}
           """
 
-          url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+          url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key={api_key}"
           req = urllib.request.Request(
               url,
               data=json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode(),
@@ -62,7 +62,7 @@ jobs:
 
           def gh_api(path, payload):
               r = urllib.request.Request(
-                  f"[https://api.github.com/repos/](https://api.github.com/repos/){repo}/{path}",
+                  os.environ["GITHUB_API_URL"] + f"/repos/{repo}/{path}",
                   data=json.dumps(payload).encode(),
                   headers={
                       "Authorization": f"Bearer {gh_token}",
