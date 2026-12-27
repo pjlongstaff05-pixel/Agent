@@ -3,7 +3,6 @@ name: Issue Triage Agent
 on:
   issues:
     types: [opened, reopened]
-  workflow_dispatch:
 
 permissions:
   issues: write
